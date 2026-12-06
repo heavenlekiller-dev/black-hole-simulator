@@ -110,11 +110,13 @@ void main() {
   vec3 tinted = mix(mix(base * redShift, base, shiftMix), base * blueShift, smoothstep(1.0, 1.4, doppler));
 
   float intensity = dens * envelope * beam;
-  intensity *= 0.85 + 0.55 * exp(-pow((rM - uInnerRM) * 1.1, 2.0));
+  intensity *= 0.8 + 0.45 * exp(-pow((rM - uInnerRM) * 1.1, 2.0));
+  // Soft clamp to avoid blown-out white on the approaching limb
+  intensity = intensity / (1.0 + intensity * 0.35);
 
   vec3 color = tinted * intensity * uBrightness;
 
-  float alpha = clamp(intensity * 0.95, 0.0, 0.92) * envelope;
+  float alpha = clamp(intensity * 0.9, 0.0, 0.88) * envelope;
   if (alpha < 0.012) discard;
 
   gl_FragColor = vec4(color, alpha);

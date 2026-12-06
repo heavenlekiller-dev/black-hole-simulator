@@ -14,9 +14,9 @@ import { LensedDiskGhost } from "./LensedDiskGhost";
 /** World units per geometric mass M (horizon at r=2M → radius 2×SCALE_M) */
 const SCALE_M = 1.0;
 
-/** Keep the disk visually compact so the camera always sits outside it. */
+/** Keep the disk visually compact so it fits inside the viewport with margin. */
 function visualOuterRM(isco: number): number {
-  return Math.min(Math.max(isco * 3.2, 10), 14);
+  return Math.min(Math.max(isco * 2.6, 8), 11);
 }
 
 /** Map inclination slider → camera polar angle (disk fixed in XZ). */
@@ -29,7 +29,7 @@ function InclinationCamera({ inclinationDeg }: { inclinationDeg: number }) {
       0.08,
       Math.PI * 0.48,
     );
-    const distance = 28;
+    const distance = 34;
     camera.position.set(
       distance * Math.sin(polar) * 0.05,
       distance * Math.cos(polar),
@@ -96,8 +96,8 @@ function SceneContents() {
       <OrbitControls
         makeDefault
         enablePan={false}
-        minDistance={14}
-        maxDistance={60}
+        minDistance={18}
+        maxDistance={70}
         minPolarAngle={0.08}
         maxPolarAngle={Math.PI * 0.48}
         target={[0, 0, 0]}
@@ -122,7 +122,7 @@ export function BlackHoleScene() {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.2;
         }}
-        camera={{ position: [0, 12, 26], fov: 38, near: 0.1, far: 300 }}
+        camera={{ position: [0, 14, 32], fov: 36, near: 0.1, far: 300 }}
       >
         <Suspense fallback={null}>
           <SceneContents />
