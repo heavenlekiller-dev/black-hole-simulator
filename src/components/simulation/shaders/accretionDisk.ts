@@ -1,9 +1,8 @@
 /**
  * High-quality thin accretion disk shaders.
- * - Multi-scale spiral turbulence + filament structure (not particle blobs)
- * - Blackbody radial temperature gradient with hot ISCO rim
- * - Strong special-relativistic Doppler beaming + chromatic shift
- * - Soft ISCO cutoff and outer fade
+ * - Animated multi-scale turbulence + filament structure
+ * - Strong Doppler beaming (blue/bright vs red/dark)
+ * - Blackbody radial temperature gradient
  */
 
 export const accretionVertexShader = /* glsl */ `
@@ -25,10 +24,10 @@ precision highp float;
 
 uniform float uTime;
 uniform float uSpin;
-uniform float uInclination; // radians
-uniform float uInnerRM;     // ISCO in M
+uniform float uInclination;
+uniform float uInnerRM;
 uniform float uOuterRM;
-uniform float uRsScale;     // visual scale: 1 M = this many world units
+uniform float uRsScale;
 uniform float uBrightness;
 
 varying vec2 vUv;
@@ -61,10 +60,8 @@ float fbm(vec2 p) {
   return v;
 }
 
-// Sharper filament noise (high-contrast ridges)
 float ridge(vec2 p) {
-  float n = abs(noise(p) * 2.0 - 1.0);
-  return 1.0 - n;
+  return 1.0 - abs(noise(p) * 2.0 - 1.0);
 }
 
 float fbmRidge(vec2 p) {
@@ -79,11 +76,10 @@ float fbmRidge(vec2 p) {
 }
 
 vec3 blackbody(float t) {
-  // Cool outer → orange mid → white-hot → blue-white ISCO
-  vec3 cool = vec3(0.38, 0.05, 0.02);
-  vec3 mid  = vec3(1.0, 0.38, 0.08);
-  vec3 hot  = vec3(1.0, 0.78, 0.42);
-  vec3 blue = vec3(0.72, 0.88, 1.0);
+  vec3 cool = vec3(0.35, 0.04, 0.015);
+  vec3 mid  = vec3(1.0, 0.36, 0.07);
+  vec3 hot  = vec3(1.0, 0.76, 0.4);
+  vec3 blue = vec3(0.7, 0.88, 1.0);
   vec3 col = mix(cool, mid, smoothstep(0.0, 0.32, t));
   col = mix(col, hot, smoothstep(0.26, 0.62, t));
   col = mix(col, blue, smoothstep(0.58, 1.0, t));
@@ -99,70 +95,76 @@ void main() {
 
   float phi = atan(xy.y, xy.x);
 
-  // Frame-drag shear + Keplerian wind-up
-  float drag = uSpin * 0.75 / max(rM, 1.0);
-  float omega = 0.32 + 2.1 / max(rM, 1.0);
-  float phiEff = phi - drag * 5.0 - uTime * omega;
+  float drag = uSpin * 0.8 / max(rM, 1.0);
+  float omega = 0.38 + 2.4 / max(rM, 1.0);
+  float phiEff = phi - drag * 5.5 - uTime * omega;
 
-  // Multi-arm logarithmic spirals (sharper than soft sine lobes)
-  float pitch = 2.35 + uSpin * 1.1;
+  // Spiral arms
+  float pitch = 2.4 + uSpin * 1.15;
   float logSpiral = phiEff + log(max(rM, 0.3)) * pitch;
   float armA = sin(2.0 * logSpiral);
-  float armB = sin(3.0 * logSpiral + 1.1);
-  // Harder contrast: push midtones apart
-  float arms = 0.55 + 0.45 * pow(0.5 + 0.5 * armA, 1.6);
-  arms *= 0.82 + 0.18 * (0.5 + 0.5 * armB);
+  float armB = sin(3.0 * logSpiral + 1.2);
+  float arms = 0.48 + 0.52 * pow(0.5 + 0.5 * armA, 1.75);
+  arms *= 0.78 + 0.22 * (0.5 + 0.5 * armB);
 
-  // Turbulence + filamentary shear
-  vec2 turbUv = vec2(rM * 0.55, phiEff * 1.85) + vec2(uTime * 0.05, 0.0);
+  // Animated turbulence — scrolling shear layers (less uniform)
+  vec2 turbUv = vec2(rM * 0.6, phiEff * 2.05)
+    + vec2(uTime * 0.12, -uTime * 0.07);
+  vec2 turbUv2 = vec2(rM * 1.1, phiEff * 3.2)
+    + vec2(-uTime * 0.19, uTime * 0.11);
   float turb = fbm(turbUv);
-  float fil = fbmRidge(turbUv * 1.6 + vec2(3.1, -1.4));
-  float dens = arms * mix(0.65, 1.2, turb) * mix(0.75, 1.25, fil);
+  float turbFast = fbm(turbUv2);
+  float fil = fbmRidge(turbUv * 1.7 + vec2(3.1, -1.4 + uTime * 0.05));
+  // High-contrast density modulation
+  float dens = arms;
+  dens *= mix(0.45, 1.35, turb);
+  dens *= mix(0.55, 1.4, fil);
+  dens *= mix(0.7, 1.25, turbFast);
+  dens = pow(max(dens, 0.0), 1.15);
 
-  // Hot spots near ISCO
-  float hotSpot = 0.85 + 0.35 * pow(noise(vec2(phiEff * 3.0, rM * 2.0) + uTime * 0.4), 2.0);
+  // Flickering hot spots orbiting near ISCO
+  float hotSpot = 0.7 + 0.55 * pow(
+    noise(vec2(phiEff * 4.0 + uTime * 1.3, rM * 2.4) + uTime * 0.25),
+    2.2
+  );
 
-  // Sharper radial envelope (less blurry falloff)
-  float innerFade = smoothstep(uInnerRM * 0.92, uInnerRM * 1.05, rM);
-  float outerFade = 1.0 - smoothstep(uOuterRM * 0.82, uOuterRM, rM);
+  float innerFade = smoothstep(uInnerRM * 0.92, uInnerRM * 1.04, rM);
+  float outerFade = 1.0 - smoothstep(uOuterRM * 0.8, uOuterRM, rM);
   float envelope = innerFade * outerFade;
 
-  // Thin-disk T ∝ r^-3/4 feel + spin-heated ISCO
   float tNorm = pow(clamp((uOuterRM - rM) / max(uOuterRM - uInnerRM, 0.01), 0.0, 1.0), 0.68);
-  tNorm = clamp(tNorm + uSpin * 0.1 + 0.08 * fil, 0.0, 1.0);
+  tNorm = clamp(tNorm + uSpin * 0.1 + 0.1 * fil - 0.05 * turb, 0.0, 1.0);
 
-  // Stronger Keplerian Doppler beaming
-  float beta = clamp(sqrt(1.0 / max(rM, 1.0)) * (0.62 + 0.32 * uSpin), 0.0, 0.88);
+  // High-contrast Keplerian Doppler
+  float beta = clamp(sqrt(1.0 / max(rM, 1.0)) * (0.72 + 0.28 * uSpin), 0.0, 0.9);
   float los = sin(uInclination) * (-sin(phi));
-  float doppler = 1.0 / max(1.0 - beta * los, 0.12);
-  // Split beaming: chroma stays vivid; intensity is punchy but tonemapped
-  float beamChroma = pow(doppler, 2.4);
-  float beamInt = pow(doppler, 3.6);
+  float doppler = 1.0 / max(1.0 - beta * los, 0.1);
+  float beamChroma = pow(doppler, 2.8);
+  float beamInt = pow(doppler, 4.0);
 
   vec3 base = blackbody(tNorm);
-  // Aggressive chromatic shift: cyan-blue approaching / deep red receding
-  vec3 blueShift = vec3(0.42, 0.78, 1.55);
-  vec3 redShift  = vec3(1.65, 0.28, 0.14);
-  float blueAmt = smoothstep(0.9, 1.4, doppler);
-  float redAmt  = 1.0 - smoothstep(0.48, 0.92, doppler);
+  vec3 blueShift = vec3(0.28, 0.7, 1.65);
+  vec3 redShift  = vec3(1.75, 0.2, 0.08);
+  float blueAmt = smoothstep(0.85, 1.35, doppler);
+  float redAmt  = 1.0 - smoothstep(0.4, 0.88, doppler);
+
   vec3 tinted = base * mix(vec3(1.0), redShift, redAmt);
   tinted = mix(tinted, base * blueShift, blueAmt);
-  tinted += vec3(0.05, 0.22, 0.55) * blueAmt * min(beamChroma, 3.0) * 0.18;
-  // Dim + warm the receding limb
-  tinted *= mix(vec3(1.0), vec3(0.75, 0.42, 0.32), redAmt * 0.7);
+  tinted += vec3(0.0, 0.25, 0.7) * blueAmt * min(beamChroma, 3.5) * 0.22;
+  // Receding limb: darker + redder
+  tinted *= mix(vec3(1.0), vec3(0.55, 0.28, 0.2), redAmt * 0.85);
+  float intScale = mix(1.0, 0.35, redAmt) * mix(1.0, 1.35, blueAmt);
 
-  float intensity = dens * envelope * beamInt * hotSpot;
-  intensity *= 0.7 + 0.55 * exp(-pow((rM - uInnerRM) * 1.35, 2.0));
-  // Stronger Reinhard so beamed limb keeps blue instead of washing white
-  intensity = intensity / (1.0 + intensity * 0.42);
+  float intensity = dens * envelope * beamInt * hotSpot * intScale;
+  intensity *= 0.65 + 0.6 * exp(-pow((rM - uInnerRM) * 1.4, 2.0));
+  intensity = intensity / (1.0 + intensity * 0.38);
 
   vec3 color = tinted * intensity * uBrightness;
-  // Re-assert chroma on bright pixels
   float lum = max(max(color.r, color.g), color.b);
   vec3 chroma = normalize(tinted + 1e-4) * lum;
-  color = mix(color, chroma, blueAmt * 0.45 + redAmt * 0.25);
+  color = mix(color, chroma, blueAmt * 0.55 + redAmt * 0.35);
 
-  float alpha = clamp(intensity * 0.95, 0.0, 0.9) * envelope;
+  float alpha = clamp(intensity * 0.95, 0.0, 0.92) * envelope;
   if (alpha < 0.01) discard;
 
   gl_FragColor = vec4(color, alpha);

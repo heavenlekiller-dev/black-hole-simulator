@@ -1,43 +1,87 @@
 "use client";
 
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
 type Props = {
-  /** Schwarzschild radius in world units (rₛ = 2M → radius = scaleM) */
+  /** Horizon coordinate radius in world units (r = 2M) */
   radius: number;
   spin: number;
 };
 
-/** Dark silhouette with a faint photon-ring rim glow. */
+/**
+ * Sharp black-hole shadow: hard absorbing sphere + thin outer glow only
+ * (glow stays off the silhouette face so the edge stays crisp).
+ */
 export function EventHorizon({ radius, spin }: Props) {
-  const rimRef = useRef<THREE.Mesh>(null);
+  const glowRef = useRef<THREE.ShaderMaterial>(null);
 
-  useFrame(({ clock }) => {
-    if (!rimRef.current) return;
-    const mat = rimRef.current.material as THREE.MeshBasicMaterial;
-    mat.opacity = 0.35 + 0.08 * Math.sin(clock.elapsedTime * 1.5) + spin * 0.1;
+  const uniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uSpin: { value: spin },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  useFrame((_, delta) => {
+    if (!glowRef.current) return;
+    glowRef.current.uniforms.uTime.value += delta;
+    glowRef.current.uniforms.uSpin.value = spin;
   });
 
   return (
     <group>
-      {/* Capture surface — pure absorbing black */}
+      {/* Hard capture surface — pure black, high tessellation for a clean edge */}
       <mesh>
-        <sphereGeometry args={[radius * 0.98, 64, 64]} />
+        <sphereGeometry args={[radius, 96, 96]} />
+        <meshBasicMaterial color="#000000" depthWrite />
+      </mesh>
+
+      {/* Slightly larger occluder to keep a crisp silhouette against additive disks */}
+      <mesh>
+        <sphereGeometry args={[radius * 1.002, 64, 64]} />
         <meshBasicMaterial color="#000000" />
       </mesh>
 
-      {/* Soft Fresnel-like rim suggesting the photon orbit glow near the horizon */}
-      <mesh ref={rimRef} scale={1.02}>
-        <sphereGeometry args={[radius, 64, 64]} />
-        <meshBasicMaterial
-          color="#ffb36b"
+      {/* Thin Fresnel glow just outside the shadow (does not fill the face) */}
+      <mesh scale={1.035}>
+        <sphereGeometry args={[radius, 96, 96]} />
+        <shaderMaterial
+          ref={glowRef}
           transparent
-          opacity={0.4}
-          blending={THREE.AdditiveBlending}
           depthWrite={false}
+          blending={THREE.AdditiveBlending}
           side={THREE.BackSide}
+          uniforms={uniforms}
+          vertexShader={`
+            varying vec3 vNormal;
+            varying vec3 vView;
+            void main() {
+              vec4 world = modelMatrix * vec4(position, 1.0);
+              vNormal = normalize(mat3(modelMatrix) * normal);
+              vView = normalize(cameraPosition - world.xyz);
+              gl_Position = projectionMatrix * viewMatrix * world;
+            }
+          `}
+          fragmentShader={`
+            uniform float uTime;
+            uniform float uSpin;
+            varying vec3 vNormal;
+            varying vec3 vView;
+            void main() {
+              float ndv = max(dot(normalize(-vNormal), normalize(vView)), 0.0);
+              float rim = pow(1.0 - ndv, 4.5);
+              float core = pow(1.0 - ndv, 10.0);
+              float pulse = 0.9 + 0.1 * sin(uTime * 1.6);
+              vec3 col = mix(vec3(1.0, 0.7, 0.35), vec3(0.75, 0.88, 1.0), uSpin * 0.5);
+              float a = (rim * 0.35 + core * 0.55) * pulse;
+              if (a < 0.02) discard;
+              gl_FragColor = vec4(col, a);
+            }
+          `}
         />
       </mesh>
     </group>

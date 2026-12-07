@@ -11,10 +11,11 @@ import {
 type Props = {
   scaleM: number;
   spin: number;
+  horizonR: number;
 };
 
-/** Starfield sky dome with approximate gravitational deflection near the BH. */
-export function LensingSky({ scaleM, spin }: Props) {
+/** Dense starfield sky dome with camera-relative gravitational deflection. */
+export function LensingSky({ scaleM, spin, horizonR }: Props) {
   const matRef = useRef<THREE.ShaderMaterial>(null);
 
   const uniforms = useMemo(
@@ -22,7 +23,7 @@ export function LensingSky({ scaleM, spin }: Props) {
       uTime: { value: 0 },
       uRsScale: { value: scaleM },
       uSpin: { value: spin },
-      uBHPos: { value: new THREE.Vector3(0, 0, 0) },
+      uHorizonR: { value: horizonR },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -33,11 +34,12 @@ export function LensingSky({ scaleM, spin }: Props) {
     matRef.current.uniforms.uTime.value += delta;
     matRef.current.uniforms.uRsScale.value = scaleM;
     matRef.current.uniforms.uSpin.value = spin;
+    matRef.current.uniforms.uHorizonR.value = horizonR;
   });
 
   return (
     <mesh frustumCulled={false} renderOrder={-10}>
-      <sphereGeometry args={[200, 64, 64]} />
+      <sphereGeometry args={[220, 96, 96]} />
       <shaderMaterial
         ref={matRef}
         vertexShader={lensingVertexShader}

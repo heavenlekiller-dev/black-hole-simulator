@@ -22,8 +22,11 @@ function visualOuterRM(isco: number): number {
 /** Map inclination slider → camera polar angle (disk fixed in XZ). */
 function InclinationCamera({ inclinationDeg }: { inclinationDeg: number }) {
   const camera = useThree((s) => s.camera);
+  const autoOrbit = useObservatoryStore((s) => s.autoOrbit);
 
   useEffect(() => {
+    // Don't yank the camera while auto-orbit is running
+    if (autoOrbit) return;
     const polar = THREE.MathUtils.clamp(
       (inclinationDeg * Math.PI) / 180,
       0.08,
@@ -39,7 +42,7 @@ function InclinationCamera({ inclinationDeg }: { inclinationDeg: number }) {
     camera.far = 300;
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
-  }, [inclinationDeg, camera]);
+  }, [inclinationDeg, camera, autoOrbit]);
 
   return null;
 }
@@ -48,6 +51,7 @@ function SceneContents() {
   const spin = useObservatoryStore((s) => s.spin);
   const inclination = useObservatoryStore((s) => s.inclination);
   const derived = useObservatoryStore((s) => s.derived);
+  const autoOrbit = useObservatoryStore((s) => s.autoOrbit);
 
   const inclinationRad = useMemo(
     () => (inclination * Math.PI) / 180,
@@ -60,15 +64,16 @@ function SceneContents() {
 
   return (
     <>
-      <color attach="background" args={["#02040a"]} />
-      <fog attach="fog" args={["#02040a", 55, 140]} />
+      <color attach="background" args={["#010208"]} />
+      {/* Far fog so the starfield stays readable */}
+      <fog attach="fog" args={["#010208", 90, 220]} />
 
-      <LensingSky scaleM={SCALE_M} spin={spin} />
+      <LensingSky scaleM={SCALE_M} spin={spin} horizonR={horizonR} />
 
-      <ambientLight intensity={0.05} />
+      <ambientLight intensity={0.04} />
       <pointLight
         position={[0, 0.15, 0]}
-        intensity={1.4}
+        intensity={1.3}
         color="#ffb070"
         distance={40}
       />
@@ -101,6 +106,8 @@ function SceneContents() {
         minPolarAngle={0.08}
         maxPolarAngle={Math.PI * 0.48}
         target={[0, 0, 0]}
+        autoRotate={autoOrbit}
+        autoRotateSpeed={0.55}
       />
       <AdaptiveDpr pixelated />
       <AdaptiveEvents />
@@ -120,7 +127,7 @@ export function BlackHoleScene() {
         }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.2;
+          gl.toneMappingExposure = 1.15;
         }}
         camera={{ position: [0, 14, 32], fov: 36, near: 0.1, far: 300 }}
       >

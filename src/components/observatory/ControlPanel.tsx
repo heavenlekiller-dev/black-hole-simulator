@@ -48,6 +48,9 @@ export function ControlPanel() {
   const setSpin = useObservatoryStore((s) => s.setSpin);
   const setInclination = useObservatoryStore((s) => s.setInclination);
   const setChatOpen = useObservatoryStore((s) => s.setChatOpen);
+  const autoOrbit = useObservatoryStore((s) => s.autoOrbit);
+  const setAutoOrbit = useObservatoryStore((s) => s.setAutoOrbit);
+  const applyPreset = useObservatoryStore((s) => s.applyPreset);
 
   return (
     <aside className="panel flex h-full flex-col gap-6 overflow-y-auto p-5">
@@ -74,18 +77,20 @@ export function ControlPanel() {
           display={`${mass >= 1000 ? mass.toExponential(2) : mass.toFixed(0)} M☉`}
           onChange={setMass}
         />
-        {/* Log-friendly presets for huge mass range */}
+        {/* Mass ladder + named quick presets (Sgr A* / M87* set M, a*, i) */}
         <div className="flex flex-wrap gap-2">
           {[
-            { label: "Stellar 10", v: 10 },
-            { label: "IMBH 10³", v: 1e3 },
-            { label: "Sgr A* 4×10⁶", v: 4e6 },
-            { label: "M87* 6.5×10⁹", v: 6.5e9 },
+            { label: "Stellar 10", v: 10 as number | null },
+            { label: "IMBH 10³", v: 1e3 as number | null },
+            { label: "Sgr A*", v: null as number | null, preset: "sgra" as const },
+            { label: "M87*", v: null as number | null, preset: "m87" as const },
           ].map((p) => (
             <button
               key={p.label}
               type="button"
-              onClick={() => setMass(p.v)}
+              onClick={() =>
+                p.preset ? applyPreset(p.preset) : setMass(p.v as number)
+              }
               className="rounded border border-white/10 bg-white/3 px-2 py-1 text-[10px] uppercase tracking-wider text-slate-300/80 transition hover:border-cyan-400/40 hover:text-cyan-100"
             >
               {p.label}
@@ -115,6 +120,17 @@ export function ControlPanel() {
       </div>
 
       <div className="mt-auto space-y-3 border-t border-white/8 pt-5">
+        <button
+          type="button"
+          onClick={() => setAutoOrbit(!autoOrbit)}
+          className={`w-full rounded border px-3 py-2.5 text-sm font-medium transition ${
+            autoOrbit
+              ? "border-amber-400/40 bg-amber-400/15 text-amber-100"
+              : "border-white/15 bg-white/5 text-slate-200 hover:border-amber-400/30 hover:text-amber-100"
+          }`}
+        >
+          {autoOrbit ? "Orbite automatique · ON" : "Orbite automatique"}
+        </button>
         <button
           type="button"
           onClick={() => setChatOpen(true)}
