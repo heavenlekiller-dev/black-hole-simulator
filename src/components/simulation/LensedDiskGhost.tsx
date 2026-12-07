@@ -74,11 +74,16 @@ void main() {
   vec3 col = mix(warm, cool, smoothstep(0.85, 1.4, doppler));
   col = mix(col, vec3(1.25, 0.28, 0.12), 1.0 - smoothstep(0.45, 0.95, doppler));
 
-  float intensity = envelope * spiral * beam * uBrightness;
-  float alpha = clamp(intensity * 0.65, 0.0, 0.55);
-  if (alpha < 0.02) discard;
+  // Keep arcs off the shadow face (only elevated far-side glow)
+  if (abs(vWorldPos.y) < uInner * 0.12 && length(vWorldPos.xz) < uOuter * 0.85) {
+    discard;
+  }
 
-  gl_FragColor = vec4(col * intensity * 1.5, alpha);
+  float intensity = envelope * spiral * beam * uBrightness;
+  float alpha = clamp(intensity * 0.5, 0.0, 0.4);
+  if (alpha < 0.025) discard;
+
+  gl_FragColor = vec4(col * intensity * 1.35, alpha);
 }
 `;
 
@@ -106,7 +111,7 @@ export function LensedDiskGhost({
       uTime: { value: 0 },
       uSpin: { value: spin },
       uInclination: { value: inclinationRad },
-      uBrightness: { value: 1.55 },
+      uBrightness: { value: 1.15 },
       uInner: { value: photonRM * scaleM * 1.02 },
       uOuter: { value: photonRM * scaleM * 1.45 },
       uWarp: { value: photonRM * scaleM * 1.1 },

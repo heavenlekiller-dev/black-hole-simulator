@@ -49,7 +49,7 @@ export const useObservatoryStore = create<ObservatoryState>((set) => ({
       const next =
         preset === "sgra"
           ? { mass: 4.3e6, spin: 0.9, inclination: 55 }
-          : { mass: 6.5e9, spin: 0.94, inclination: 17 };
+          : { mass: 6.5e9, spin: 0.94, inclination: 45 };
       return { ...next, derived: deriveQuantities(next) };
     }),
 }));

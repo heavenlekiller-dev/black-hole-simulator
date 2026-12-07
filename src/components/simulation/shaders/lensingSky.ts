@@ -33,26 +33,27 @@ float hash12(vec2 p) {
 }
 
 // Dense multi-scale star field
-float stars(vec3 dir, float density, float size) {
+float stars(vec3 dir, float density, float size, float thresh) {
   vec3 p = dir * density;
   vec3 i = floor(p);
   float n = hash13(i);
   float d = length(fract(p) - 0.5);
-  float s = smoothstep(size, 0.0, d) * step(0.92, n);
-  // Brightness variation
-  s *= 0.55 + 0.45 * fract(n * 17.13);
-  s *= 0.8 + 0.2 * sin(uTime * 1.8 + n * 50.0);
+  float s = smoothstep(size, 0.0, d) * step(thresh, n);
+  s *= 0.5 + 0.5 * fract(n * 17.13);
+  s *= 0.85 + 0.15 * sin(uTime * 1.8 + n * 50.0);
   return s;
 }
 
 float starfield(vec3 dir) {
   float s = 0.0;
-  s += stars(dir, 160.0, 0.055) * 1.0;
-  s += stars(dir, 280.0, 0.038) * 0.7;
-  s += stars(dir, 420.0, 0.028) * 0.45;
-  s += stars(dir * 1.7 + 0.3, 200.0, 0.04) * 0.35;
-  // Sparse bright foreground stars
-  s += stars(dir, 90.0, 0.07) * step(0.985, hash13(floor(dir * 90.0))) * 1.6;
+  // Dense background (lower thresh = more stars)
+  s += stars(dir, 140.0, 0.06, 0.82) * 0.9;
+  s += stars(dir, 240.0, 0.042, 0.86) * 0.75;
+  s += stars(dir, 380.0, 0.032, 0.88) * 0.55;
+  s += stars(dir * 1.6 + 0.25, 190.0, 0.045, 0.84) * 0.5;
+  s += stars(dir.zyx, 300.0, 0.03, 0.9) * 0.35;
+  // Brighter sparse anchors
+  s += stars(dir, 70.0, 0.08, 0.97) * 1.8;
   return s;
 }
 
@@ -71,8 +72,8 @@ void main() {
 
   // Strong deflection / radial stretch near the critical curve
   float crit = ph * 0.55;
-  float defl = (rs * 2.4) / max(b - crit * 0.15, 0.35);
-  defl *= smoothstep(crit * 3.5, crit * 0.6, b);
+  float defl = (rs * 4.2) / max(b - crit * 0.12, 0.25);
+  defl *= smoothstep(crit * 4.5, crit * 0.45, b);
 
   // Tangential basis around the BH as seen from camera
   vec3 toBH = normalize(-cameraPosition);
@@ -88,10 +89,11 @@ void main() {
 
   // Multiple warped samples exaggerate visible star streaks near the hole
   float star = starfield(warped);
-  star += starfield(normalize(warped + radial * defl * 0.08)) * 0.55;
-  star += starfield(normalize(warped - radial * defl * 0.05)) * 0.35;
-  // Magnification near critical curve
-  star *= 1.0 + defl * 2.4;
+  star += starfield(normalize(warped + radial * defl * 0.12)) * 0.7;
+  star += starfield(normalize(warped - radial * defl * 0.08)) * 0.5;
+  star += starfield(normalize(warped + tangential * defl * 0.06)) * 0.4;
+  // Magnification near critical curve — stretched star streaks
+  star *= 1.0 + defl * 3.2;
 
   // Einstein-ring glow hugging the photon orbit angular size
   float ringDist = abs(b - ph * 1.05);
