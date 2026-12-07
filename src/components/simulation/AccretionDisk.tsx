@@ -28,14 +28,15 @@ export function AccretionDisk({
   spin,
   inclinationRad,
   scaleM,
-  brightness = 2.2,
+  brightness = 2.15,
 }: Props) {
   const matRef = useRef<THREE.ShaderMaterial>(null);
 
   const geometry = useMemo(() => {
     const inner = Math.max(innerRM * scaleM * 0.98, scaleM * 1.05);
     const outer = outerRM * scaleM;
-    const geo = new THREE.RingGeometry(inner, outer, 256, 96);
+    // Dense tessellation keeps spiral filaments sharp when close to the camera
+    const geo = new THREE.RingGeometry(inner, outer, 320, 128);
     geo.rotateX(-Math.PI / 2);
     return geo;
   }, [innerRM, outerRM, scaleM]);
