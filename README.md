@@ -1,25 +1,53 @@
-# black-hole-simulator
-Application et simulation 3D interactive autour des trous noirs, combinée à Grok pour les calculs physiques et la génération de graphismes.
-# Black Hole Simulator
+# Photon Sphere
 
-Application et simulation 3D interactive autour des trous noirs, combinée à Grok pour les calculs physiques et la génération de graphismes.
+Interactive real-time black hole observatory — Kerr spacetime, relativistic accretion disk (GLSL), Doppler beaming, gravitational lensing, photon sphere, and Grok-assisted physics Q&A.
 
-## Description
-Projet visant à créer un outil de visualisation et de simulation de trous noirs (processus de Penrose, effet Casimir, relativité générale…) en utilisant Grok pour les calculs, les explications scientifiques et les visuels. Inclut un site et une application avec simulation virtuelle 3D.
+Built with **Next.js 15 (App Router)**, **TypeScript**, **React Three Fiber**, **Three.js**, **Tailwind CSS**, and custom shaders.
 
-## Objectifs
-- Visualiser et simuler des phénomènes liés aux trous noirs
-- Utiliser Grok pour les calculs complexes et la génération de graphismes
-- Créer une expérience interactive et pédagogique
+## Features
 
-## Statut
-Projet en cours de développement. Prototype en construction.
+- High-quality thin accretion disk (spiral turbulence + blackbody gradient — not particle blobs)
+- Doppler beaming / chromatic shift vs inclination
+- Approximate gravitational lensing on the sky + secondary disk image near the photon sphere
+- Visible photon-sphere ring
+- Live controls: mass (M☉), spin a*, camera inclination
+- Diagnostics: rₛ, T_H, r_ph, ISCO (km + geometric units)
+- Grok chat panel (uses `XAI_API_KEY` when set; otherwise local physics answers)
 
-## Technologies
-- Grok (calculs, graphismes, agents)
-- Simulation 3D
-- Application web / mobile
+## Run locally
 
-## Liens
-- Application en cours : https://tiger-rose-hazel-branch.grok.me
-- Profil X : https://x.com/heavenlekiller
+```bash
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+```bash
+npm run build && npm start   # production
+```
+
+Optional: set `XAI_API_KEY` for live Grok replies via `/api/grok`.
+
+## Project layout
+
+```
+src/
+  app/                 # App Router pages + Grok API route
+  components/
+    observatory/       # Control / info / chat UI
+    simulation/        # R3F scene + GLSL materials
+  lib/                 # Physics derivations + Zustand store
+```
+
+## Physics notes
+
+Geometric units (G = c = 1). Display uses:
+
+- rₛ ≈ 2.95 km × (M / M☉)
+- T_H ≈ 6.17×10⁻⁸ K × (M☉ / M)
+- Prograde photon orbit & ISCO from Kerr formulae (Bardeen et al.)
+
+## Status
+
+Core simulation + observatory UI in active development.

@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+:root {
+  --background: #05070f;
+  --foreground: #e8eefc;
+  --panel: rgba(8, 12, 24, 0.82);
+  --accent-cyan: #5eead4;
+  --accent-amber: #f5b97a;
+  --grid: rgba(94, 234, 212, 0.045);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-mono);
+  --font-display: var(--font-display);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body), system-ui, sans-serif;
+  overflow: hidden;
+}
+
+.observatory-shell {
+  background:
+    radial-gradient(1200px 600px at 50% -10%, rgba(56, 120, 180, 0.18), transparent 55%),
+    radial-gradient(800px 500px at 110% 80%, rgba(180, 90, 40, 0.1), transparent 50%),
+    linear-gradient(180deg, #070b16 0%, #05070f 45%, #03050c 100%);
+}
+
+.observatory-shell::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at center, black 20%, transparent 75%);
+  opacity: 0.55;
+  animation: grid-drift 48s linear infinite;
+}
+
+@keyframes grid-drift {
+  from {
+    background-position: 0 0, 0 0;
+  }
+  to {
+    background-position: 48px 24px, 24px 48px;
+  }
+}
+
+.panel {
+  height: 100%;
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.control-slider {
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(94, 234, 212, 0.15), rgba(245, 185, 122, 0.35));
+  outline: none;
+}
+
+.control-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #f8fafc;
+  border: 2px solid #5eead4;
+  box-shadow: 0 0 12px rgba(94, 234, 212, 0.45);
+  cursor: pointer;
+}
+
+.control-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #f8fafc;
+  border: 2px solid #5eead4;
+  cursor: pointer;
+}
+
+@media (max-width: 1023px) {
+  body {
+    overflow: auto;
+  }
+
+  .observatory-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .observatory-shell > div:first-child,
+  .observatory-shell > div:last-of-type {
+    height: auto;
+    max-height: none;
+  }
+
+  .observatory-shell main {
+    height: min(62vh, 520px);
+  }
+}
