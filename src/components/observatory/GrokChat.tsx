@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useObservatoryStore } from "@/lib/store";
+import { MAX_GROK_MESSAGE_LENGTH } from "@/lib/grokApiLimits";
 
 type Msg = { role: "user" | "assistant"; text: string };
 
@@ -45,6 +46,16 @@ export function GrokChat() {
         }),
       });
       const data = (await res.json()) as { reply?: string; error?: string };
+      if (!res.ok) {
+        setMessages((m) => [
+          ...m,
+          {
+            role: "assistant",
+            text: data.error ?? `Request failed (${res.status}).`,
+          },
+        ]);
+        return;
+      }
       setMessages((m) => [
         ...m,
         {
@@ -110,7 +121,10 @@ export function GrokChat() {
         >
           <input
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) =>
+              setInput(e.target.value.slice(0, MAX_GROK_MESSAGE_LENGTH))
+            }
+            maxLength={MAX_GROK_MESSAGE_LENGTH}
             placeholder="What is the photon sphere?"
             className="flex-1 rounded border border-white/10 bg-black/40 px-3 py-2 text-sm text-white outline-none ring-cyan-400/40 placeholder:text-slate-600 focus:ring-1"
           />
