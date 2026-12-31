@@ -48,6 +48,11 @@ Geometric units (G = c = 1). Display uses:
 - T_H ≈ 6.17×10⁻⁸ K × (M☉ / M)
 - Prograde photon orbit & ISCO from Kerr formulae (Bardeen et al.)
 
+## Liens
+
+- Application en cours : https://quick-orion-r11rgft.tmp.now
+- Profil X : https://x.com/heavenlekiller
+
 ## Status
 
 Core simulation + observatory UI in active development.
