@@ -66,7 +66,10 @@ export function GrokChat() {
     } catch {
       setMessages((m) => [
         ...m,
-        { role: "assistant", text: "Network error talking to Grok endpoint." },
+        {
+          role: "assistant",
+          text: "Erreur réseau lors de l'appel à l'assistant.",
+        },
       ]);
     } finally {
       setBusy(false);

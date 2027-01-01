@@ -4,7 +4,11 @@ import { localGrokReply } from "@/lib/grokLocal";
 import {
   MAX_GROK_MESSAGE_LENGTH,
   GROK_UPSTREAM_TIMEOUT_MS,
+  GROK_MAX_TOKENS,
+  GROK_SERVICE_BUSY_FR,
+  GROK_GENERIC_ERROR_FR,
   checkGrokRateLimit,
+  checkAndIncrementGlobalGrokLimit,
   clientIpFromRequest,
 } from "@/lib/grokApiLimits";
 
@@ -13,12 +17,19 @@ type Body = {
   params?: BHParams;
 };
 
+function logUpstreamFailure(context: string, detail: string) {
+  console.error(`[api/grok] ${context}: ${detail}`);
+}
+
 export async function POST(req: Request) {
   const ip = clientIpFromRequest(req);
   const rate = checkGrokRateLimit(ip);
   if (!rate.allowed) {
     return NextResponse.json(
-      { error: "Too many requests. Please wait before sending another message." },
+      {
+        error:
+          "Trop de requêtes. Patientez avant d'envoyer un autre message.",
+      },
       {
         status: 429,
         headers: rate.retryAfterSec
@@ -32,17 +43,23 @@ export async function POST(req: Request) {
   try {
     body = (await req.json()) as Body;
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json(
+      { error: GROK_GENERIC_ERROR_FR },
+      { status: 400 },
+    );
   }
 
   const message = (body.message ?? "").trim();
   if (!message) {
-    return NextResponse.json({ error: "Empty message" }, { status: 400 });
+    return NextResponse.json(
+      { error: GROK_GENERIC_ERROR_FR },
+      { status: 400 },
+    );
   }
   if (message.length > MAX_GROK_MESSAGE_LENGTH) {
     return NextResponse.json(
       {
-        error: `Message too long (maximum ${MAX_GROK_MESSAGE_LENGTH} characters).`,
+        error: `Message trop long (maximum ${MAX_GROK_MESSAGE_LENGTH} caractères).`,
       },
       { status: 400 },
     );
@@ -61,6 +78,19 @@ export async function POST(req: Request) {
       reply: localGrokReply(message, params, derived),
       source: "local",
     });
+  }
+
+  const global = checkAndIncrementGlobalGrokLimit();
+  if (!global.allowed) {
+    return NextResponse.json(
+      { error: GROK_SERVICE_BUSY_FR },
+      {
+        status: 503,
+        headers: global.retryAfterSec
+          ? { "Retry-After": String(global.retryAfterSec) }
+          : undefined,
+      },
+    );
   }
 
   try {
@@ -90,25 +120,36 @@ Derived: rₛ=${derived.rsKm} km, T_H=${derived.hawkingK} K, r_ph=${derived.phot
             { role: "user", content: message },
           ],
           temperature: 0.5,
+          max_tokens: GROK_MAX_TOKENS,
         }),
         signal: controller.signal,
       });
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
+        logUpstreamFailure("timeout", "upstream aborted after deadline");
         return NextResponse.json({
           reply: localGrokReply(message, params, derived),
           source: "local-fallback",
         });
       }
-      throw err;
+      const msg = err instanceof Error ? err.message : "unknown";
+      logUpstreamFailure("network", msg);
+      return NextResponse.json({
+        reply: localGrokReply(message, params, derived),
+        source: "local-fallback",
+      });
     } finally {
       clearTimeout(timeoutId);
     }
 
     if (!res.ok) {
-      const text = await res.text();
+      const bodyText = await res.text();
+      logUpstreamFailure(
+        "upstream_http",
+        `status=${res.status} bodyLen=${bodyText.length}`,
+      );
       return NextResponse.json({
-        reply: `${localGrokReply(message, params, derived)}\n\n(Grok API fallback: ${res.status} ${text.slice(0, 120)})`,
+        reply: localGrokReply(message, params, derived),
         source: "local-fallback",
       });
     }
@@ -121,7 +162,9 @@ Derived: rₛ=${derived.rsKm} km, T_H=${derived.hawkingK} K, r_ph=${derived.phot
       localGrokReply(message, params, derived);
 
     return NextResponse.json({ reply, source: "grok" });
-  } catch {
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "unknown";
+    logUpstreamFailure("handler", msg);
     return NextResponse.json({
       reply: localGrokReply(message, params, derived),
       source: "local-fallback",
